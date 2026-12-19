@@ -92,7 +92,11 @@ async fn run_niri_event_listener(tx: Sender<MiriEvent>) {
     socket.send(&Request::EventStream).await;
 
     loop {
-        let line = socket.read().await;
+        // without this check, EOF (niri exited) is an endless stream of empty lines and the loop spins at 100% CPU
+        let Some(line) = socket.read().await else {
+            eprintln!("Lost connection to the niri event stream, exiting");
+            std::process::exit(1);
+        };
         if let Ok(event) = serde_json::from_str::<niri_ipc::Event>(&line) {
             tx.send(MiriEvent::NiriEvent(event)).await.unwrap();
         }
