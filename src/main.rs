@@ -25,6 +25,12 @@ impl CliRunner for MiriAction {
                     eprintln!("Failed to send action to miri service: {:?}", e);
                 }
             }
+            MiriAction::ReloadConfig => {
+                if send_command_to_miri_service(Command::Action { action: self.clone() }).is_err() {
+                    eprintln!("miri service is not running, nothing to reload");
+                    std::process::exit(1);
+                }
+            }
         }
     }
 }

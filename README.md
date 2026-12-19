@@ -114,7 +114,7 @@ Current version supported is `v26.04`. Will likely work on `niri-git` but it is 
 You're now all setup! Continue reading for further configuration
 
 ## Configuration
-Miri can be configured though `~/.config/miri/config.toml`. These options are not finalized and will likely change, but if you are interested, here is the current configuration list:
+Miri can be configured though `~/.config/miri/config.toml`. After editing `config.toml`, run `miri action reload-config` to apply it without restarting the service (workspace modes stay as they are; `default_workspace_mode` only affects workspaces created later). These options are not finalized and will likely change, but if you are interested, here is the current configuration list:
 
 ```toml
 [global]

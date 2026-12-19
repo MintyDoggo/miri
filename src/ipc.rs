@@ -68,6 +68,8 @@ pub enum MiriServiceCommand {
 pub enum MiriAction {
     CycleFocusedWorkspaceMode,
     SetFocusedWorkspaceMode { mode: Mode },
+    /// Read the config file again
+    ReloadConfig,
 }
 
 #[derive(Debug, Clone, Subcommand, Serialize, Deserialize)]
@@ -110,4 +112,21 @@ pub fn send_command_to_miri_service(command: Command) -> Result<(), MiriServiceE
         .map_err(|e| MiriServiceError::SendFailed(e.to_string()))?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    #[test]
+    fn parse_reload_config_action() {
+        let args = Args::try_parse_from(["miri", "action", "reload-config"]).unwrap();
+        match args.command {
+            Command::Action {
+                action: MiriAction::ReloadConfig,
+            } => {}
+            other => panic!("expected reload-config action, got {:?}", other),
+        }
+    }
 }
