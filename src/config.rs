@@ -84,15 +84,19 @@ impl Default for MiriConfig {
 
 impl MiriConfig {
     pub fn load() -> Self {
-        let config_path = Self::default_config_path();
-        match Self::from_file(&config_path) {
+        match Self::try_load() {
             Ok(config) => config,
             Err(e) => {
+                let config_path = Self::default_config_path();
                 eprintln!("Warning: failed to load {}: {}", config_path.display(), e);
                 eprintln!("Falling back to default configuration.");
                 Self::default()
             }
         }
+    }
+
+    pub fn try_load() -> Result<Self, ConfigError> {
+        Self::from_file(Self::default_config_path())
     }
 
     pub fn from_file<P: AsRef<Path>>(path: P) -> Result<Self, ConfigError> {
@@ -123,5 +127,38 @@ where
             _ => Ok(MiriDefaults::DEFAULT_WORKSPACE_MODE),
         },
         None => Ok(MiriDefaults::DEFAULT_WORKSPACE_MODE),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn temp_config_path(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("miri-config-test-{}-{}.toml", name, std::process::id()))
+    }
+
+    #[test]
+    fn from_file_rejects_invalid_toml() {
+        let path = temp_config_path("invalid");
+        fs::write(&path, "[global]\ndefault_workspace_mode = [\n").unwrap();
+        let result = MiriConfig::from_file(&path);
+        let _ = fs::remove_file(&path);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn from_file_parses_valid_config() {
+        let path = temp_config_path("valid");
+        fs::write(
+            &path,
+            "[global]\ndefault_workspace_mode = \"scroll\"\n\n[master]\ncolumn_width_percentage = 60.0\n",
+        )
+        .unwrap();
+        let result = MiriConfig::from_file(&path).unwrap();
+        let _ = fs::remove_file(&path);
+        assert!(matches!(result.global.default_workspace_mode, Mode::Scroll));
+        assert_eq!(result.master.column_width_percentage, 60.0);
     }
 }
