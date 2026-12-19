@@ -34,9 +34,16 @@ impl NiriSocket {
         line
     }
 
-    pub async fn read(&mut self) -> String {
+    // None once niri has closed the connection (or it broke)
+    pub async fn read(&mut self) -> Option<String> {
         let mut line = String::new();
-        self.reader.read_line(&mut line).await.unwrap();
-        line
+        match self.reader.read_line(&mut line).await {
+            Ok(0) => None,
+            Ok(_) => Some(line),
+            Err(e) => {
+                eprintln!("Error reading from niri socket: {}", e);
+                None
+            }
+        }
     }
 }
