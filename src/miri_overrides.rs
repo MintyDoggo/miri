@@ -1,4 +1,4 @@
-use niri_ipc::{Action, WorkspaceReferenceArg};
+use niri_ipc::Action;
 
 use crate::ipc::MiriOverride;
 use crate::niri_ipc_utils::{get_focused_window_id, send_action};
@@ -41,14 +41,8 @@ pub fn scroll_passthrough(override_action: MiriOverride, action_socket: &mut Soc
         MiriOverride::MoveColumnToWorkspaceDown => {
             passthrough_action(Action::MoveColumnToWorkspaceDown { focus: true }, action_socket);
         }
-        MiriOverride::MoveColumnToWorkspace { index } => {
-            passthrough_action(
-                Action::MoveColumnToWorkspace {
-                    reference: WorkspaceReferenceArg::Index(index),
-                    focus: true,
-                },
-                action_socket,
-            );
+        MiriOverride::MoveColumnToWorkspace { reference } => {
+            passthrough_action(Action::MoveColumnToWorkspace { reference, focus: true }, action_socket);
         }
     }
 }
@@ -85,12 +79,12 @@ fn master_override(override_action: MiriOverride, action_socket: &mut Socket) {
         MiriOverride::MoveColumnToWorkspaceDown => {
             passthrough_action(Action::MoveWindowToWorkspaceDown { focus: true }, action_socket);
         }
-        MiriOverride::MoveColumnToWorkspace { index } => {
+        MiriOverride::MoveColumnToWorkspace { reference } => {
             if let Some(window_id) = get_focused_window_id(action_socket) {
                 passthrough_action(
                     Action::MoveWindowToWorkspace {
                         window_id: Some(window_id),
-                        reference: WorkspaceReferenceArg::Index(index),
+                        reference,
                         focus: true,
                     },
                     action_socket,

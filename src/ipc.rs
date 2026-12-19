@@ -1,4 +1,5 @@
 use clap::{Parser, Subcommand };
+use niri_ipc::WorkspaceReferenceArg;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::os::unix::net::UnixStream;
@@ -82,7 +83,10 @@ pub enum MiriOverride {
     MoveColumnToMonitorRight,
     MoveColumnToWorkspaceUp,
     MoveColumnToWorkspaceDown,
-    MoveColumnToWorkspace { index: u8 },
+    /// Workspace index or name, parsed like niri's own `move-column-to-workspace`
+    MoveColumnToWorkspace {
+        reference: WorkspaceReferenceArg,
+    },
 }
 
 #[derive(Debug, Subcommand, Serialize, Deserialize)]
@@ -110,4 +114,38 @@ pub fn send_command_to_miri_service(command: Command) -> Result<(), MiriServiceE
         .map_err(|e| MiriServiceError::SendFailed(e.to_string()))?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse_move_column_to_workspace(reference: &str) -> WorkspaceReferenceArg {
+        let args = Args::try_parse_from(["miri", "override", "move-column-to-workspace", reference])
+            .expect("arguments should parse");
+        match args.command {
+            Command::Override {
+                override_action: MiriOverride::MoveColumnToWorkspace { reference },
+            } => reference,
+            _ => panic!("parsed into the wrong command"),
+        }
+    }
+
+    #[test]
+    fn move_column_to_workspace_takes_an_index() {
+        assert_eq!(parse_move_column_to_workspace("2"), WorkspaceReferenceArg::Index(2));
+    }
+
+    #[test]
+    fn move_column_to_workspace_takes_a_name() {
+        assert_eq!(
+            parse_move_column_to_workspace("web"),
+            WorkspaceReferenceArg::Name("web".to_string())
+        );
+    }
+
+    #[test]
+    fn move_column_to_workspace_rejects_an_out_of_range_index() {
+        assert!(Args::try_parse_from(["miri", "override", "move-column-to-workspace", "256"]).is_err());
+    }
 }

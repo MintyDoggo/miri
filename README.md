@@ -101,6 +101,7 @@ Mod+Shift+Ctrl+Right { spawn "miri" "override" "move-column-to-monitor-right"; }
 Mod+Shift+1 { spawn "miri" "override" "move-column-to-workspace" "1"; }           // { move-column-to-workspace 1; }
 Mod+Shift+2 { spawn "miri" "override" "move-column-to-workspace" "2"; }           // { move-column-to-workspace 2; }
 // ... etc                                                                        // { move-column-to-workspace <index>; }
+Mod+Shift+W { spawn "miri" "override" "move-column-to-workspace" "web"; }         // { move-column-to-workspace "web"; }
 Mod+Ctrl+I { spawn "miri" "override" "move-column-to-workspace-up"; }             // { move-column-to-workspace-up; }
 Mod+Ctrl+U { spawn "miri" "override" "move-column-to-workspace-down"; }           // { move-column-to-workspace-down; }
 Mod+Ctrl+WheelScrollDown cooldown-ms=150 { spawn "miri" "override" "move-column-to-workspace-down"; } // { move-column-to-workspace-down; }
