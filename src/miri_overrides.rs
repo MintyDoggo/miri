@@ -101,9 +101,13 @@ fn master_override(override_action: MiriOverride, action_socket: &mut Socket) {
 }
 
 pub fn handle_override(override_action: MiriOverride, action_socket: &mut Socket, service_state: &ServiceState) {
-    let current_workspace = service_state.current_layout.get_focused_workspace();
+    // without a focused workspace there is no mode to honor, so behave like plain niri
+    let mode = match service_state.current_layout.get_focused_workspace() {
+        Some(workspace) => workspace.mode,
+        None => Mode::Scroll,
+    };
 
-    match current_workspace.mode {
+    match mode {
         Mode::Scroll => scroll_passthrough(override_action, action_socket),
         Mode::Master => master_override(override_action, action_socket),
     }

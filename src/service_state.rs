@@ -22,23 +22,6 @@ impl ServiceState {
         }
     }
 
-    // determines if the window was spawned, or just simply moved/changed
-    pub fn window_is_new(
-        previous_workspace: &MiriWorkspace,
-        current_workspace: &MiriWorkspace,
-        window_id: &u64,
-    ) -> bool {
-        // check if we moved to a new workspace
-        if previous_workspace.id != current_workspace.id {
-            return false;
-        }
-
-        match previous_workspace.windows.iter().find(|window| window.id == *window_id) {
-            Some(_) => return false,
-            None => return true,
-        };
-    }
-
     // sets workspace layout to scroll if there are already windows on the workspace. meant to be used on service start/restart
     pub fn initialize_workspace_modes(&mut self) {
         for workspace in self.previous_layout.workspaces.values_mut() {
@@ -68,18 +51,20 @@ impl Layout {
         }
     }
 
-    pub fn get_focused_workspace(&self) -> &MiriWorkspace {
-        self.workspaces
-            .values()
-            .find(|workspace| workspace.is_focused)
-            .expect("Could not find focused workspace")
+    // None while no workspace is focused, e.g. when no output is connected
+    pub fn get_focused_workspace(&self) -> Option<&MiriWorkspace> {
+        self.workspaces.values().find(|workspace| workspace.is_focused)
     }
 
-    pub fn get_focused_workspace_mut(&mut self) -> &mut MiriWorkspace {
+    pub fn get_focused_workspace_mut(&mut self) -> Option<&mut MiriWorkspace> {
+        self.workspaces.values_mut().find(|workspace| workspace.is_focused)
+    }
+
+    // the workspace that holds the window, which is not necessarily the focused workspace
+    pub fn get_window_workspace(&self, window_id: u64) -> Option<&MiriWorkspace> {
         self.workspaces
-            .values_mut()
-            .find(|workspace| workspace.is_focused)
-            .expect("Could not find focused workspace")
+            .values()
+            .find(|workspace| workspace.windows.iter().any(|window| window.id == window_id))
     }
 }
 
@@ -114,7 +99,8 @@ impl Default for Mode {
 #[derive(Debug)]
 pub struct MiriWorkspace {
     pub id: u64,
-    pub output: String,
+    // None while no output is connected
+    pub output: Option<String>,
     pub index: u8,
     pub is_focused: bool,
     pub is_active: bool,
@@ -163,11 +149,6 @@ pub fn copy_event_state_to_layout(event_state: &EventStreamState, previous_layou
 
     // FIXME: this big loop is unnecessary and does not catch the case where a window is focused but not assigned to a workspace (dragging a window)
     for workspace in event_state.workspaces.workspaces.values() {
-        let output_name = workspace
-            .output
-            .as_ref()
-            .expect("Could not get workspace output")
-            .clone();
         let key = workspace.id;
 
         let windows: Vec<MiriWindow> = event_state
@@ -195,7 +176,7 @@ pub fn copy_event_state_to_layout(event_state: &EventStreamState, previous_layou
 
         let miri_workspace = MiriWorkspace {
             id: workspace.id,
-            output: output_name.clone(),
+            output: workspace.output.clone(),
             index: workspace.idx,
             is_focused: workspace.is_focused,
             is_active: workspace.is_active,
@@ -238,5 +219,79 @@ pub fn copy_event_state_to_layout(event_state: &EventStreamState, previous_layou
                 active_workspace.is_focused = true;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use niri_ipc::{Window, WindowLayout, Workspace};
+
+    use super::*;
+
+    fn workspace(id: u64, output: Option<&str>, is_focused: bool) -> Workspace {
+        Workspace {
+            id,
+            idx: id as u8,
+            name: None,
+            output: output.map(str::to_string),
+            is_urgent: false,
+            is_active: is_focused,
+            is_focused,
+            active_window_id: None,
+        }
+    }
+
+    fn window(id: u64, workspace_id: u64, is_focused: bool) -> Window {
+        Window {
+            id,
+            title: None,
+            app_id: None,
+            pid: None,
+            workspace_id: Some(workspace_id),
+            is_focused,
+            is_floating: false,
+            is_urgent: false,
+            layout: WindowLayout {
+                pos_in_scrolling_layout: Some((1, 1)),
+                tile_size: (0.0, 0.0),
+                window_size: (0, 0),
+                tile_pos_in_workspace_view: None,
+                window_offset_in_tile: (0.0, 0.0),
+            },
+            focus_timestamp: None,
+        }
+    }
+
+    fn layout_from(workspaces: Vec<Workspace>, windows: Vec<Window>) -> Layout {
+        let mut event_state = EventStreamState::default();
+        event_state.workspaces.workspaces = workspaces.into_iter().map(|w| (w.id, w)).collect();
+        event_state.windows.windows = windows.into_iter().map(|w| (w.id, w)).collect();
+        let mut layout = Layout::new(Mode::Master);
+        copy_event_state_to_layout(&event_state, &Layout::new(Mode::Master), &mut layout);
+        layout
+    }
+
+    #[test]
+    fn workspaces_without_output_have_no_focused_workspace() {
+        // what niri reports while no output is connected
+        let layout = layout_from(
+            vec![workspace(1, None, false), workspace(2, None, false)],
+            vec![window(10, 1, false)],
+        );
+
+        assert_eq!(layout.workspaces.len(), 2);
+        assert!(layout.get_focused_workspace().is_none());
+    }
+
+    #[test]
+    fn focused_workspace_is_found_when_an_output_is_connected() {
+        let layout = layout_from(
+            vec![workspace(1, Some("eDP-1"), true), workspace(2, Some("eDP-1"), false)],
+            vec![window(10, 1, true)],
+        );
+
+        let focused = layout.get_focused_workspace().expect("workspace 1 is focused");
+        assert_eq!(focused.id, 1);
+        assert_eq!(focused.output.as_deref(), Some("eDP-1"));
     }
 }
