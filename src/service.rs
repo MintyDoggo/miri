@@ -31,8 +31,10 @@ impl CliRunner for Command {
 
 impl CliRunner for MiriAction {
     fn run(&self, action_socket: &mut Socket, event_state: &EventStreamState, service_state: &mut ServiceState) {
-        // FIXME: i dont like the expect here
-        let focused_workspace = service_state.current_layout.get_focused_workspace_mut();
+        let Some(focused_workspace) = service_state.current_layout.get_focused_workspace_mut() else {
+            eprintln!("No focused workspace, ignoring action {:?}", self);
+            return;
+        };
         let Some(workspace_windows) = get_windows_on_focused_workspace(event_state) else {
             eprintln!("Could not get workspace windows");
             return;
